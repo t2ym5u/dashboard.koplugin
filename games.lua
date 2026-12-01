@@ -115,20 +115,42 @@ function Games.partyMode(main_src)
         and main_src:find("%f[%w_]party_mode%s*=%s*true") ~= nil
 end
 
--- What the scan learns from a game's sources -- its daily kind and whether
--- it has a party mode -- from `cache` (id -> { key, daily, party }), or calls
--- compute() (-> daily kind or nil, party boolean) and records the answer.
--- Returns daily (or nil), party (boolean) and whether the cache changed.
--- Absent answers are stored as false, so that an entry written before a
--- field existed (1.6.0 cached no `party`) is recognised as stale.
+-- The category a game passes to GamesMenu.add in its main.lua
+-- (`category = "board"`), or nil. A new plugin does this because the
+-- category table in a reader's game-common copy only learns its id with a
+-- later game-common release, and the Dashboard's own copy only with a
+-- Dashboard update after that: until then the table files it under "other".
+function Games.declaredCategory(main_src)
+    return type(main_src) == "string"
+        and main_src:match("%f[%w_]category%s*=%s*[\"']([%w_]+)[\"']") or nil
+end
+
+-- The category to show a game under: the table's, unless the table does not
+-- know the game ("other") and the game declares a category the table has a
+-- label for.
+function Games.categoryFor(table_cat, declared, labels)
+    if table_cat == "other" and declared and labels and labels[declared] then
+        return declared
+    end
+    return table_cat
+end
+
+-- What the scan learns from a game's sources -- its daily kind, whether it
+-- has a party mode and the category it declares -- from `cache`
+-- (id -> { key, daily, party, cat }), or calls compute() (-> daily kind or
+-- nil, party boolean, declared category or nil) and records the answer.
+-- Returns daily (or nil), party (boolean), whether the cache changed and the
+-- declared category (or nil). Absent answers are stored as false, so that an
+-- entry written before a field existed (1.6.0 cached no `party`, 1.8.3 no
+-- `cat`) is recognised as stale.
 function Games.cachedInfo(cache, id, key, compute)
     local e = cache[id]
-    if type(e) == "table" and e.key == key and e.party ~= nil then
-        return e.daily or nil, e.party == true, false
+    if type(e) == "table" and e.key == key and e.party ~= nil and e.cat ~= nil then
+        return e.daily or nil, e.party == true, false, e.cat or nil
     end
-    local kind, party = compute()
-    cache[id] = { key = key, daily = kind or false, party = party == true }
-    return kind or nil, party == true, true
+    local kind, party, cat = compute()
+    cache[id] = { key = key, daily = kind or false, party = party == true, cat = cat or false }
+    return kind or nil, party == true, true, cat or nil
 end
 
 -- Does game `gid` belong in the grid?

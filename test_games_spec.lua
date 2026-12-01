@@ -278,6 +278,51 @@ describe("Games daily-kind cache", function()
             function() return nil, true end)
         assert.is_true(party); assert.is_true(miss)
     end)
+
+    it("caches the declared category, and re-reads a 1.8.3 entry that has none", function()
+        local cache = { havannah = { key = "k", daily = false, party = false } }
+        local _k, _p, miss, cat = Games.cachedInfo(cache, "havannah", "k",
+            function() return nil, false, "board" end)
+        assert.is_true(miss); assert.are.equal("board", cat)
+        local _k2, _p2, miss2, cat2 = Games.cachedInfo(cache, "havannah", "k", function() error("no") end)
+        assert.is_false(miss2); assert.are.equal("board", cat2)
+        Games.cachedInfo(cache, "hanoi", "k", function() return nil, false end)
+        local _k3, _p3, miss3, cat3 = Games.cachedInfo(cache, "hanoi", "k", function() error("no") end)
+        assert.is_false(miss3); assert.is_nil(cat3)
+    end)
+end)
+
+describe("Games.declaredCategory / categoryFor", function()
+    local Games
+    setup(function() Games = require("games") end)
+    local LABELS = { board = "Board games", sudoku = "Sudoku", other = "Other" }
+
+    it("reads the category a main.lua passes to GamesMenu.add", function()
+        assert.are.equal("board", Games.declaredCategory([[
+    GamesMenu.add(menu_items, {
+        id = self.name,
+        category = "board",
+    })]]))
+        assert.are.equal("sudoku", Games.declaredCategory("category='sudoku'"))
+        assert.is_nil(Games.declaredCategory("subcategory = \"board\""))
+        assert.is_nil(Games.declaredCategory("local G = PluginBase:extend{ name = \"hanoi\" }"))
+        assert.is_nil(Games.declaredCategory(nil))
+    end)
+
+    it("files a game the table does not know under the category it declares", function()
+        -- 2026-12-01: seven new plugins showed under Other on the Dashboard,
+        -- whose game-common table predated them.
+        assert.are.equal("board", Games.categoryFor("other", "board", LABELS))
+    end)
+
+    it("keeps the table's category when the table knows the game", function()
+        assert.are.equal("sudoku", Games.categoryFor("sudoku", "board", LABELS))
+    end)
+
+    it("ignores a declared category without a label", function()
+        assert.are.equal("other", Games.categoryFor("other", "nonsense", LABELS))
+        assert.are.equal("other", Games.categoryFor("other", nil, LABELS))
+    end)
 end)
 
 describe("Games.partyMode", function()

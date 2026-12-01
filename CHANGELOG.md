@@ -6,6 +6,15 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.8.4] - 2026-12-01
+
+### Fixed
+- A game newer than the Dashboard's category table no longer lands under
+  "Other": the Dashboard takes the category the game declares in its
+  main.lua (Irregular Sudoku, Odd-Even Sudoku, Dot Sudoku, XV Sudoku,
+  Chinese Checkers, Y, Havannah). The table still decides for every game it
+  knows.
+
 ## [1.8.3] - 2026-11-30
 
 ### Changed

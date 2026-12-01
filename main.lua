@@ -171,11 +171,13 @@ local function scan_games()
                     local key = Games.dailyCacheKey(meta,
                         lfs.attributes(pdir .. "/main.lua"),
                         lfs.attributes(pdir .. "/screen.lua"))
-                    local kind, party, miss = Games.cachedInfo(cache, id, key, function()
+                    local kind, party, miss, declared = Games.cachedInfo(cache, id, key, function()
                         local main_src = read_file(pdir .. "/main.lua")
                         return Games.dailyKind(main_src, read_file(pdir .. "/screen.lua")),
-                               Games.partyMode(main_src)
+                               Games.partyMode(main_src),
+                               Games.declaredCategory(main_src)
                     end)
+                    g.category = Games.categoryFor(g.category, declared, Categories.LABELS)
                     g.daily = kind
                     g.party = party
                     fresh[id] = cache[id]
