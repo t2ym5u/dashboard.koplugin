@@ -550,17 +550,31 @@ end
 
 function Dashboard:getSortMode()
     local m = self:getSetting("sort_mode", "custom")
-    return m == "recent" and "recent" or "custom"
+    if m == "recent" or m == "least" then return m end
+    return "custom"
 end
 
 function Dashboard:isGrouped()
     return self:getSetting("group_by_category", true) ~= false
 end
 
--- Fills self._game_played (game id -> last session in any mode) and
--- self._last_played (tile id -> last session in that tile's mode).
+-- Fills self._game_played (game id -> last session in any mode),
+-- self._last_played (tile id -> last session in that tile's mode) and
+-- self._sessions (game id -> sessions played, from game_stats.lua).
 function Dashboard:readLastPlayed()
     self._game_played, self._last_played = last_played_map(scan_games())
+    local sessions = {}
+    local stats = ok_se and StatsExporter:readAll() or {}
+    for id, rec in pairs(stats) do
+        if type(rec) == "table" then sessions[id] = tonumber(rec.sessions) end
+    end
+    self._sessions = sessions
+end
+
+-- Whether the home screen shows the "Try" card (a never or least played
+-- game).
+function Dashboard:showsTryCard()
+    return self:getSetting("show_try_card", true) ~= false
 end
 
 -- The defaults a never-configured player sees: startmenu's four plus the
@@ -601,6 +615,7 @@ function Dashboard:arrangeOpts(shown)
         mode        = self:getSortMode(),
         order       = Games.orderIds(scan_tiles(), self:getSetting("game_order", nil)),
         last_played = self._last_played or {},
+        sessions    = self._sessions or {},
         grouped     = self:isGrouped(),
         category_of = category_of,
         rank        = Categories.rank,
@@ -709,6 +724,16 @@ function Dashboard:buildModel()
                           self:getSetting("daily_game", Daily.AUTO), games)
     if dg then
         model.daily = { game = dg, done = Daily.isDone(self:getSetting("daily_done"), day, dg.id) }
+    end
+
+    -- Try: any installed game, shown on the grid or not, that the other
+    -- cards do not already offer.
+    if self:showsTryCard() then
+        local exclude = {}
+        if rg then exclude[rg.base_id or rg.id] = true end
+        if dg then exclude[dg.id] = true end
+        local tg, n = Games.leastPlayed(games, self._game_played, self._sessions, exclude, day)
+        if tg then model.try = { game = tg, sessions = n } end
     end
     return model
 end
@@ -953,6 +978,12 @@ function Dashboard:addToMainMenu(menu_items)
                         radio        = true,
                         checked_func = function() return self_ref:getSortMode() == "recent" end,
                         callback     = function() self_ref:saveSetting("sort_mode", "recent") end,
+                    },
+                    {
+                        text         = _("Least played first"),
+                        radio        = true,
+                        checked_func = function() return self_ref:getSortMode() == "least" end,
+                        callback     = function() self_ref:saveSetting("sort_mode", "least") end,
                         separator    = true,
                     },
                     {
@@ -973,6 +1004,13 @@ function Dashboard:addToMainMenu(menu_items)
                     return T(_("Books in progress shown: %1"), self_ref:getBooksCount())
                 end,
                 sub_item_table = books_sub,
+            },
+            {
+                text         = _("Suggest a game to try"),
+                checked_func = function() return self_ref:showsTryCard() end,
+                callback     = function()
+                    self_ref:saveSetting("show_try_card", not self_ref:showsTryCard())
+                end,
             },
             {
                 text         = _("Home button \xE2\x86\x92 Dashboard"),

@@ -31,6 +31,12 @@ targets, one repaint per page.
   changes every day (every game of the pool once before any repeats), or you
   pin one in the settings. A ✓ shows once you have started today's challenge;
   tapping it again reopens the game without regenerating the puzzle.
+- **Try a game** — a game you have never played, or once you have played
+  them all, one of those you have played the least (with how many times).
+  It changes every day and is drawn from every installed game, on the grid
+  or not, other than the ones Resume and the Daily Challenge already offer.
+  In portrait, Resume, the Daily Challenge and this card sit side by side.
+  It can be turned off in the settings.
 - **Game grid** — your chosen games as large tiles (2–3 columns depending on
   the screen width), grouped by category (Logic puzzles, Sudoku, Word games,
   Board games, Card & dice games, Classic puzzles, Party & quiz, Other), paged
@@ -42,7 +48,8 @@ targets, one repaint per page.
   hidden until you tick them in **Choose games** (or hold them in **All
   games**); they sit under Party & quiz. The game's own tile still opens
   the one-player game, and each tile keeps its own "last played", so
-  **Last played first** sorts them apart.
+  **Last played first** sorts them apart (**Least played first** gives them
+  their game's session count, which is not kept per mode).
 - **All games** — every installed game, one category at a time: pick a
   category, then tap a game to play it, or hold it to add it to the grid (or
   take it off — a ✓ marks the games on it).
@@ -69,9 +76,10 @@ Open **Tools → Dashboard**:
 | Show automatically | **At KOReader launch only** (default), **Every time the file browser opens** (also after closing a book), or **Never**; plus the startup delay (0.5 / 1 / 2 s). It never opens over a book. |
 | All games | Browse every installed game by category |
 | Choose games | Which games the grid shows, and their order |
-| Game order | **Custom order** (set in Choose games) or **Last played first**; **Group by category** on/off |
+| Game order | **Custom order** (set in Choose games), **Last played first** or **Least played first** (never played games first, then the fewest sessions); **Group by category** on/off |
 | Daily Challenge game | **Automatic** (a different game every day) or one game of your choice |
 | Books in progress shown | **1** (default), **2** or **3**: the last book, then the next books in progress of your reading history |
+| Suggest a game to try | Show the **Try a game** card (on by default) |
 | Home button → Dashboard | While reading, the home button opens the dashboard |
 
 Which games show by default: Sudoku, 2048, Minesweeper and Mastermind plus

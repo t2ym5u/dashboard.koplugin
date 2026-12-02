@@ -80,4 +80,10 @@ return {
     ["Daily Challenge game"]                 = { fr = "Jeu du Défi du jour", es = "Juego del Desafío diario", de = "Spiel der täglichen Herausforderung" },
     ["Books in progress shown: %1"]          = { fr = "Livres en cours affichés : %1", es = "Libros en curso mostrados: %1", de = "Angezeigte laufende Bücher: %1" },
     ["Automatic (a different game every day)"] = { fr = "Automatique (un jeu différent chaque jour)", es = "Automático (un juego distinto cada día)", de = "Automatisch (jeden Tag ein anderes Spiel)" },
+    ["Least played first"]                   = { fr = "Moins joués en premier", es = "Menos jugados primero", de = "Am wenigsten gespielte zuerst" },
+    ["Suggest a game to try"]                = { fr = "Suggérer un jeu à découvrir", es = "Sugerir un juego para descubrir", de = "Ein Spiel zum Entdecken vorschlagen" },
+    ["Try a game"]                           = { fr = "À découvrir", es = "Para descubrir", de = "Zum Entdecken" },
+    ["Never played"]                         = { fr = "Jamais joué", es = "Nunca jugado", de = "Nie gespielt" },
+    ["Played once"]                          = { fr = "Joué une fois", es = "Jugado una vez", de = "Einmal gespielt" },
+    ["Played %1 times"]                      = { fr = "Joué %1 fois", es = "Jugado %1 veces", de = "%1-mal gespielt" },
 }

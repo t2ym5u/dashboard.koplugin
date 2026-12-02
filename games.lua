@@ -374,6 +374,33 @@ function Games.mostRecent(games, last_played)
     return best, best_ts
 end
 
+-- The game for the "Try" card: one never played, else one of the least
+-- played, so every installed game gets its turn. `games` are the installed
+-- games (no multiplayer tiles), `last_played` id -> timestamp (any mode),
+-- `sessions` id -> sessions played, `exclude` id -> true for games another
+-- card already shows. The pick among the tied candidates turns with `day`,
+-- so the card changes every day but not on every redraw. Returns the game
+-- and its session count (0 when never played), or nil.
+function Games.leastPlayed(games, last_played, sessions, exclude, day)
+    local best, pool = nil, {}
+    for _, g in ipairs(games) do
+        if not (exclude and exclude[g.id]) then
+            local n = 0
+            if last_played and last_played[g.id] then
+                n = math.max(1, tonumber(sessions and sessions[g.id]) or 1)
+            end
+            if not best or n < best then
+                best, pool = n, { g }
+            elseif n == best then
+                pool[#pool + 1] = g
+            end
+        end
+    end
+    if #pool == 0 then return nil end
+    table.sort(pool, function(a, b) return a.id < b.id end)
+    return pool[(math.floor(day or 0) % #pool) + 1], best
+end
+
 -- ---------------------------------------------------------------------------
 -- Order and grouping
 -- ---------------------------------------------------------------------------
@@ -422,10 +449,14 @@ end
 -- Arrange the shown games into sections for the grid.
 -- opts:
 --   shown       fn(id) -> bool
---   mode        "custom" (by `order`) or "recent" (last played first, never
---               played ones after them in custom order)
+--   mode        "custom" (by `order`), "recent" (last played first, never
+--               played ones after them in custom order) or "least" (never
+--               played first, then fewest sessions first; ties in custom
+--               order)
 --   order       full id list from orderIds
 --   last_played id -> timestamp
+--   sessions    id -> sessions played ("least" mode); a tile's count is
+--               its base game's (base_id), sessions are not kept per mode
 --   grouped     true: one section per category, in category order
 --   category_of fn(id) -> category id
 --   rank        fn(category id) -> number
@@ -452,6 +483,18 @@ function Games.arrange(games, opts)
             if ta and tb and ta ~= tb then return ta > tb end
             if ta and not tb then return true end
             if tb and not ta then return false end
+            return custom_lt(a, b)
+        end
+    elseif opts.mode == "least" then
+        local sessions = opts.sessions or {}
+        local function count(g)
+            -- Played but no stats row (a settings-file mtime only): once.
+            if not lp[g.id] then return 0 end
+            return math.max(1, tonumber(sessions[g.base_id or g.id]) or 1)
+        end
+        lt = function(a, b)
+            local ca, cb = count(a), count(b)
+            if ca ~= cb then return ca < cb end
             return custom_lt(a, b)
         end
     end

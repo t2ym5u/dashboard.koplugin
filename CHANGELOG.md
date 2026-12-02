@@ -6,6 +6,19 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.9.0] - 2026-12-02
+
+### Added
+- A "Try a game" card next to Resume and the Daily Challenge: a game never
+  played, or one of the least played, changing every day. Settings: "Suggest
+  a game to try" turns it off.
+- Game order: "Least played first" -- never played games first, then the
+  fewest sessions.
+
+### Changed
+- In portrait, Resume, the Daily Challenge and Try a game share one row; their
+  last line may wrap onto a second line instead of being cut.
+
 ## [1.8.4] - 2026-12-01
 
 ### Fixed

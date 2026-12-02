@@ -3,7 +3,7 @@
 --   title bar  (menu | Dashboard [page x/y] | close)
 --   Continue reading: <book>            -- hidden when there is no last book
 --   <book> · 42 %                       -- the other books in progress, if shown
---   Resume: <game>   |  Daily Challenge -- each hidden when it has nothing
+--   Resume | Daily Challenge | Try       -- each hidden when it has nothing
 --   game grid, by category, paged
 --   footer: < | All games | Choose games | >   (Statistics: title-bar menu)
 --
@@ -152,10 +152,12 @@ end
 
 function HomeScreen:resumeCard(w, h)
     local r = self.model.resume
+    -- "1 h" must not break between the number and its unit in a narrow card.
+    local when = Format.reltime(r.ts):gsub(" ", "\u{00A0}")
     return makeCard(w, h, {
         { text = _("Resume"), size = SZ_CAPTION },
         { text = r.game.label, size = SZ_TITLE, bold = true, max_lines = 2 },
-        { text = T(_("Last played: %1"), Format.reltime(r.ts)), size = SZ_DETAIL },
+        { text = T(_("Last played: %1"), when), size = SZ_DETAIL, max_lines = 2 },
     }, function() self.dash:launchGame(r.game) end)
 end
 
@@ -165,13 +167,33 @@ function HomeScreen:dailyCard(w, h)
         { text = _("Daily Challenge"), size = SZ_CAPTION },
         { text = d.game.label, size = SZ_TITLE, bold = true, max_lines = 2 },
         { text = d.done and ("\u{2713} " .. _("Started today")) or _("New puzzle today"),
-          size = SZ_DETAIL, bold = d.done },
+          size = SZ_DETAIL, bold = d.done, max_lines = 2 },
     }, function() self.dash:launchDaily(d.game, d.done) end)
+end
+
+-- A game never played, or one of the least played (Games.leastPlayed).
+function HomeScreen:tryCard(w, h)
+    local t = self.model.try
+    local detail
+    if t.sessions == 0 then
+        detail = _("Never played")
+    elseif t.sessions == 1 then
+        detail = _("Played once")
+    else
+        detail = T(_("Played %1 times"), t.sessions)
+    end
+    return makeCard(w, h, {
+        { text = _("Try a game"), size = SZ_CAPTION },
+        { text = t.game.label, size = SZ_TITLE, bold = true, max_lines = 2 },
+        { text = detail, size = SZ_DETAIL, max_lines = 2 },
+    }, function() self.dash:launchGame(t.game) end)
 end
 
 -- Cards for the top of page 1 (portrait) or the side column (landscape),
 -- in display order, built at width `w`. Each card is as tall as its text;
--- the two half-width portrait cards share the taller one's height.
+-- the portrait row of Resume / Daily Challenge / Try cards (up to three
+-- side by side) shares the tallest one's height, and their detail line may
+-- wrap onto a second line there.
 -- The landscape column does not page: the other books in progress go in it
 -- only while it has room (`max_h`, cards `vgap` apart) after the others.
 function HomeScreen:buildCards(w, landscape, max_h, vgap)
@@ -182,6 +204,7 @@ function HomeScreen:buildCards(w, landscape, max_h, vgap)
         if m.books[1] then cards[#cards + 1] = self:bookCard(m.books[1], w) end
         if m.resume then cards[#cards + 1] = self:resumeCard(w) end
         if m.daily then cards[#cards + 1] = self:dailyCard(w) end
+        if m.try then cards[#cards + 1] = self:tryCard(w) end
         local used = -vgap
         for _i, c in ipairs(cards) do used = used + c:getSize().h + vgap end
         for i = 2, #m.books do
@@ -196,19 +219,32 @@ function HomeScreen:buildCards(w, landscape, max_h, vgap)
     for i, b in ipairs(m.books) do
         cards[#cards + 1] = i == 1 and self:bookCard(b, w) or self:smallBookCard(b, w)
     end
-    if m.resume and m.daily then
-        local half = math.floor((w - gap) / 2)
-        local h = math.max(self:resumeCard(half):getSize().h, self:dailyCard(half):getSize().h)
-        cards[#cards + 1] = HorizontalGroup:new{
-            align = "top",
-            self:resumeCard(half, h),
-            HorizontalSpan:new{ width = w - 2 * half },
-            self:dailyCard(half, h),
-        }
-    elseif m.resume then
-        cards[#cards + 1] = self:resumeCard(w)
-    elseif m.daily then
-        cards[#cards + 1] = self:dailyCard(w)
+    -- Resume, Daily Challenge and Try side by side, as tall as the tallest.
+    local makers = {}
+    if m.resume then makers[#makers + 1] = self.resumeCard end
+    if m.daily then makers[#makers + 1] = self.dailyCard end
+    if m.try then makers[#makers + 1] = self.tryCard end
+    local n = #makers
+    if n == 1 then
+        cards[#cards + 1] = makers[1](self, w)
+    elseif n > 1 then
+        local cw = math.floor((w - (n - 1) * gap) / n)
+        local h = 0
+        for _i, mk in ipairs(makers) do
+            local c = mk(self, cw)
+            h = math.max(h, c:getSize().h)
+            c:free()
+        end
+        local row = HorizontalGroup:new{ align = "top" }
+        for i, mk in ipairs(makers) do
+            if i > 1 then
+                -- The last gap takes the rounding, so the row is `w` wide.
+                local span = i == n and (w - n * cw - (n - 2) * gap) or gap
+                row[#row + 1] = HorizontalSpan:new{ width = span }
+            end
+            row[#row + 1] = mk(self, cw, h)
+        end
+        cards[#cards + 1] = row
     end
     return cards
 end

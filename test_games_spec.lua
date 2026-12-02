@@ -728,9 +728,101 @@ describe("Games.arrange", function()
         assert.are.same({ "newgame", "sudoku", "hanoi", "2048" }, ids(s[1]))
     end)
 
+    it("sorts least played first: never played, then fewest sessions", function()
+        local s = Games.arrange(GAMES, opts{
+            grouped = false, mode = "least",
+            last_played = { sudoku = 10, hanoi = 20, newgame = 30 },
+            sessions = { sudoku = 9, hanoi = 2, newgame = 2 },
+        })
+        -- 2048 never played; hanoi and newgame tie at 2 (custom order).
+        assert.are.same({ "2048", "hanoi", "newgame", "sudoku" }, ids(s[1]))
+    end)
+
+    it("counts a game played without a stats row as played once", function()
+        -- A settings-file mtime is the only trace: played, but fewer
+        -- sessions than any game with a real count.
+        local s = Games.arrange(GAMES, opts{
+            grouped = false, mode = "least",
+            last_played = { sudoku = 10, hanoi = 20, ["2048"] = 5, newgame = 1 },
+            sessions = { sudoku = 3, hanoi = 2, newgame = 1 },
+        })
+        assert.are.same({ "2048", "newgame", "hanoi", "sudoku" }, ids(s[1]))
+    end)
+
+    it("gives a multiplayer tile its game's count, first while never played in that mode", function()
+        local tiles = {
+            { id = "taboo", label = "Taboo" },
+            { id = "taboo:party", base_id = "taboo", label = "Taboo · multiplayer" },
+            { id = "hanoi", label = "Tower of Hanoi" },
+        }
+        local s = Games.arrange(tiles, {
+            mode = "least", grouped = false,
+            last_played = { taboo = 5, hanoi = 6 },
+            sessions = { taboo = 1, hanoi = 4 },
+        })
+        assert.are.same({ "taboo:party", "taboo", "hanoi" }, ids(s[1]))
+        s = Games.arrange(tiles, {
+            mode = "least", grouped = false,
+            last_played = { taboo = 5, ["taboo:party"] = 5, hanoi = 6 },
+            sessions = { taboo = 7, hanoi = 4 },
+        })
+        assert.are.same({ "hanoi", "taboo", "taboo:party" }, ids(s[1]))
+    end)
+
     it("returns no section at all when nothing is shown", function()
         assert.are.same({}, Games.arrange(GAMES, opts{ shown = function() return false end }))
         assert.are.same({}, Games.arrange(GAMES, opts{ grouped = false,
             shown = function() return false end }))
+    end)
+end)
+
+describe("Games.leastPlayed", function()
+    local Games
+    local GAMES = {
+        { id = "sudoku", label = "Sudoku" },
+        { id = "hanoi",  label = "Tower of Hanoi" },
+        { id = "2048",   label = "2048" },
+        { id = "wordle", label = "Wordle" },
+    }
+    setup(function() Games = require("games") end)
+
+    it("offers a never-played game first", function()
+        local g, n = Games.leastPlayed(GAMES, { sudoku = 1, hanoi = 2, ["2048"] = 3 },
+            { sudoku = 1, hanoi = 1, ["2048"] = 1 }, nil, 0)
+        assert.are.equal("wordle", g.id)
+        assert.are.equal(0, n)
+    end)
+
+    it("falls back to the fewest sessions once every game was played", function()
+        local lp = { sudoku = 1, hanoi = 2, ["2048"] = 3, wordle = 4 }
+        local g, n = Games.leastPlayed(GAMES, lp,
+            { sudoku = 8, hanoi = 3, ["2048"] = 5, wordle = 9 }, nil, 0)
+        assert.are.equal("hanoi", g.id)
+        assert.are.equal(3, n)
+    end)
+
+    it("skips the games other cards already show", function()
+        local g = Games.leastPlayed(GAMES, { sudoku = 1, hanoi = 2, ["2048"] = 3 }, {},
+            { wordle = true }, 0)
+        -- Every other game counts as played once (no stats row): a tie.
+        assert.is_not_nil(g)
+        assert.are_not.equal("wordle", g.id)
+    end)
+
+    it("turns through tied games day by day, the same all day", function()
+        local seen = {}
+        for day = 100, 103 do
+            local g = Games.leastPlayed(GAMES, {}, {}, nil, day)
+            assert.are.equal(g.id, Games.leastPlayed(GAMES, {}, {}, nil, day).id)
+            seen[g.id] = true
+        end
+        local n = 0
+        for _ in pairs(seen) do n = n + 1 end
+        assert.are.equal(4, n)
+    end)
+
+    it("returns nil when there is nothing to offer", function()
+        assert.is_nil(Games.leastPlayed({}, {}, {}, nil, 0))
+        assert.is_nil(Games.leastPlayed({ { id = "a" } }, {}, {}, { a = true }, 0))
     end)
 end)
