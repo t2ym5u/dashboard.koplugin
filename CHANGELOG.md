@@ -6,6 +6,14 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.9.1] - 2026-12-09
+
+### Changed
+- Picks up game-common 1.22.1: the category table knows the games released
+  on 2026-11-30 (Dot, Irregular, Odd-Even and XV Sudoku, Chinese Checkers,
+  Havannah, Y), so they are filed under their category even on a copy
+  that does not declare it.
+
 ## [1.9.0] - 2026-12-02
 
 ### Added
