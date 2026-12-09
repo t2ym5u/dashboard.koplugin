@@ -6,6 +6,24 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.10.0] - 2026-12-09
+
+### Changed
+- Picks up game-common 1.24.0: the shared Display setting (larger text,
+  thicker grid lines, landscape controls on the left), Records and Daily
+  Challenge solves, board zoom where cells are small.
+- The Daily Challenge is marked done once today's puzzle is solved, no longer
+  as soon as it is opened, for every game that reports its solves (game-common
+  records, sudoku); started but not solved, the tile says "In progress". A
+  game that does not report its solves keeps the old rule (done on launch).
+  Reopening today's challenge still resumes it rather than dealing it again.
+
+### Added
+- A gesture action "Dashboard" (Gesture manager → General) opens the
+  games' home screen from anywhere, in the file browser or while reading.
+- The Daily Challenge tile shows the streak of days in a row with a Daily
+  Challenge solved (in any game), while it lasts.
+
 ## [1.9.2] - 2026-12-09
 
 ### Changed

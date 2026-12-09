@@ -161,14 +161,31 @@ function HomeScreen:resumeCard(w, h)
     }, function() self.dash:launchGame(r.game) end)
 end
 
+-- Solved (or, for a game that does not report its solves, launched) today:
+-- a check mark. Started but not solved yet: "In progress". Below, the
+-- streak of days with a Daily Challenge solved, while it lasts.
 function HomeScreen:dailyCard(w, h)
     local d = self.model.daily
-    return makeCard(w, h, {
+    local state
+    if d.solved then
+        state = "\u{2713} " .. _("Solved today")
+    elseif d.done then
+        state = "\u{2713} " .. _("Started today")
+    elseif d.launched then
+        state = _("In progress")
+    else
+        state = _("New puzzle today")
+    end
+    local lines = {
         { text = _("Daily Challenge"), size = SZ_CAPTION },
         { text = d.game.label, size = SZ_TITLE, bold = true, max_lines = 2 },
-        { text = d.done and ("\u{2713} " .. _("Started today")) or _("New puzzle today"),
-          size = SZ_DETAIL, bold = d.done, max_lines = 2 },
-    }, function() self.dash:launchDaily(d.game, d.done) end)
+        { text = state, size = SZ_DETAIL, bold = d.done, max_lines = 2 },
+    }
+    if (d.streak or 0) > 0 then
+        lines[#lines + 1] = { text = d.streak == 1 and _("Streak: 1 day") or T(_("Streak: %1 days"), d.streak),
+                              size = SZ_DETAIL, max_lines = 2 }
+    end
+    return makeCard(w, h, lines, function() self.dash:launchDaily(d.game, d.launched or d.done) end)
 end
 
 -- A game never played, or one of the least played (Games.leastPlayed).

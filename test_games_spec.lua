@@ -224,6 +224,18 @@ describe("Games.dailyKind", function()
     end)
 end)
 
+describe("Games.reportsSolves", function()
+    local Games
+    setup(function() Games = require("games") end)
+
+    it("recognises a screen that reports its solves, and sudoku's flag", function()
+        assert.is_true(Games.reportsSolves("", "function TracksScreen:solveRecord()\nend"))
+        assert.is_true(Games.reportsSolves("    reports_solves = true,", nil))
+        assert.is_false(Games.reportsSolves("return P", "function X:onNewGame() end"))
+        assert.is_false(Games.reportsSolves(nil, nil))
+    end)
+end)
+
 describe("Games daily-kind cache", function()
     local Games
     setup(function() Games = require("games") end)
@@ -250,6 +262,18 @@ describe("Games daily-kind cache", function()
         assert.are.equal(1, calls)
         Games.cachedInfo(cache, "tents", "k2", compute)
         assert.are.equal(2, calls)
+    end)
+
+    it("recomputes an entry cached before `solves` existed", function()
+        local cache = { tents = { key = "k", daily = "screen", party = false, cat = false } }
+        local calls = 0
+        local _k, _p, miss, _c, solves = Games.cachedInfo(cache, "tents", "k", function()
+            calls = calls + 1
+            return "screen", false, nil, true
+        end)
+        assert.are.equal(1, calls); assert.is_true(miss); assert.is_true(solves)
+        _k, _p, miss, _c, solves = Games.cachedInfo(cache, "tents", "k", function() error("no") end)
+        assert.is_false(miss); assert.is_true(solves)
     end)
 
     it("caches a game without a daily or party mode as false and returns nil/false", function()

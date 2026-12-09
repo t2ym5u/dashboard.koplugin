@@ -65,11 +65,44 @@ function Daily.pick(pool, day, chosen, all_games)
     return pool[(day * 7919) % n + 1]
 end
 
--- Was today's challenge already launched? `record` is the saved
+-- Was today's challenge already launched (the daily_done setting, which
+-- kept its name from when launching was all it recorded)? `record` is the saved
 -- { day = <dayNumber>, id = <game id> }. Tied to the game too: if the player
 -- pins another game after launching today's, the new one is not done.
 function Daily.isDone(record, day, id)
     return type(record) == "table" and record.day == day and record.id == id
+end
+
+-- The Daily Challenge streak shown on the tile: days in a row with a Daily
+-- Challenge solved, in any game (game_stats.lua's "_daily_challenge" row,
+-- written by game-common's puzzle_stats.lua: { day, streak, best }). Still
+-- alive the day after the last one, so it shows before today's is solved.
+Daily.STATS_ROW = "_daily_challenge"
+
+function Daily.streak(row, day)
+    if type(row) ~= "table" then return 0 end
+    local last, n = tonumber(row.day), tonumber(row.streak)
+    if not last or not n or day - last > 1 or day < last then return 0 end
+    return n
+end
+
+-- The tile's state for game `g` today. `record` is the daily_done setting
+-- (launched), `stats` game_stats.lua's rows. A game that reports its solves
+-- (g.solves) writes `daily_day` into its row once today's puzzle is solved;
+-- for one that does not, launched is all there is to know, as before.
+--   { game, launched, solved, done, streak }
+function Daily.status(g, day, record, stats)
+    stats = type(stats) == "table" and stats or {}
+    local launched = Daily.isDone(record, day, g.id)
+    local row = stats[g.id]
+    local solved = type(row) == "table" and tonumber(row.daily_day) == day
+    return {
+        game     = g,
+        launched = launched,
+        solved   = solved,
+        done     = solved or (launched and not g.solves),
+        streak   = Daily.streak(stats[Daily.STATS_ROW], day),
+    }
 end
 
 return Daily

@@ -171,14 +171,17 @@ local function scan_games()
                     local key = Games.dailyCacheKey(meta,
                         lfs.attributes(pdir .. "/main.lua"),
                         lfs.attributes(pdir .. "/screen.lua"))
-                    local kind, party, miss, declared = Games.cachedInfo(cache, id, key, function()
+                    local kind, party, miss, declared, solves = Games.cachedInfo(cache, id, key, function()
                         local main_src = read_file(pdir .. "/main.lua")
-                        return Games.dailyKind(main_src, read_file(pdir .. "/screen.lua")),
+                        local screen_src = read_file(pdir .. "/screen.lua")
+                        return Games.dailyKind(main_src, screen_src),
                                Games.partyMode(main_src),
-                               Games.declaredCategory(main_src)
+                               Games.declaredCategory(main_src),
+                               Games.reportsSolves(main_src, screen_src)
                     end)
                     g.category = Games.categoryFor(g.category, declared, Categories.LABELS)
                     g.daily = kind
+                    g.solves = solves
                     g.party = party
                     fresh[id] = cache[id]
                     if miss then changed = true end
@@ -486,6 +489,7 @@ function Dashboard:init()
     self:ensureSettings()
     self:migrateSettings()
     self.ui.menu:registerToMainMenu(self)
+    self:onDispatcherRegisterActions()
 
     local first_in_run = not instance_seen
     instance_seen = true
@@ -723,7 +727,8 @@ function Dashboard:buildModel()
     local dg = Daily.pick(pool, day,
                           self:getSetting("daily_game", Daily.AUTO), games)
     if dg then
-        model.daily = { game = dg, done = Daily.isDone(self:getSetting("daily_done"), day, dg.id) }
+        local stats = ok_se and StatsExporter:readAll() or {}
+        model.daily = Daily.status(dg, day, self:getSetting("daily_done"), stats)
     end
 
     -- Try: any installed game, shown on the grid or not, that the other
@@ -736,6 +741,25 @@ function Dashboard:buildModel()
         if tg then model.try = { game = tg, sessions = n } end
     end
     return model
+end
+
+-- One gesture action, "Dashboard" (Gesture manager -> General), to open the
+-- games' home screen from anywhere. Only this one: an action per game would
+-- bury the reader's own actions (game-common plugin_base.lua).
+function Dashboard:onDispatcherRegisterActions()
+    local ok, Dispatcher = pcall(require, "dispatcher")
+    if not ok or not Dispatcher or not Dispatcher.registerAction then return end
+    Dispatcher:registerAction("games_dashboard", {
+        category = "none",
+        event    = "ShowGamesDashboard",
+        title    = _("Dashboard"),
+        general  = true,
+    })
+end
+
+function Dashboard:onShowGamesDashboard()
+    self:show()
+    return true
 end
 
 function Dashboard:show()
@@ -809,15 +833,17 @@ function Dashboard:launchGame(g)
     end)
 end
 
--- Today's challenge. Recorded as launched first, so the check mark is there
--- next time even if the game is closed straight away.
+-- Today's challenge. Recorded as launched first: a game that reports its
+-- solves (Games.reportsSolves) then gets its check mark once the puzzle is
+-- solved, through game_stats.lua; any other game gets it on launch, as
+-- before.
 --   "plugin" kind (sudoku): its own showDailyChallenge(), which keeps a
 --      separate save slot and resumes today's grid by itself;
 --   "screen" kind: open the game normally, then ScreenBase:onDailyGame() on
 --      the screen PluginBase:showGame() just stored in plugin.screen.
 -- Already launched today: just open the game, so the progress made on
 -- today's puzzle is not thrown away by generating it again.
-function Dashboard:launchDaily(g, done)
+function Dashboard:launchDaily(g, launched)
     self:closeHome()
     self:saveSetting("daily_done", { day = Daily.dayNumber(os.date("*t")), id = g.id })
     UIManager:nextTick(function()
@@ -828,7 +854,7 @@ function Dashboard:launchDaily(g, done)
             return
         end
         plugin:showGame(g.mode) -- always solo: the challenge is a one-player puzzle
-        if done then return end
+        if launched then return end
         local screen = plugin.screen
         if screen and type(screen.onDailyGame) == "function" then
             screen:onDailyGame()

@@ -135,22 +135,33 @@ function Games.categoryFor(table_cat, declared, labels)
     return table_cat
 end
 
+-- Does the game tell when its Daily Challenge is solved (game-common's
+-- ScreenBase:solveRecord, or sudoku's `reports_solves`, see puzzle_stats.lua)?
+-- The tile of a game that does not is marked done once launched, as before.
+function Games.reportsSolves(main_src, screen_src)
+    if type(screen_src) == "string" and screen_src:find(":solveRecord%(") then return true end
+    return type(main_src) == "string"
+        and main_src:find("%f[%w_]reports_solves%s*=%s*true") ~= nil
+end
+
 -- What the scan learns from a game's sources -- its daily kind, whether it
--- has a party mode and the category it declares -- from `cache`
--- (id -> { key, daily, party, cat }), or calls compute() (-> daily kind or
--- nil, party boolean, declared category or nil) and records the answer.
--- Returns daily (or nil), party (boolean), whether the cache changed and the
--- declared category (or nil). Absent answers are stored as false, so that an
--- entry written before a field existed (1.6.0 cached no `party`, 1.8.3 no
--- `cat`) is recognised as stale.
+-- has a party mode, the category it declares and whether it reports its
+-- solves -- from `cache` (id -> { key, daily, party, cat, solves }), or
+-- calls compute() (-> daily kind or nil, party boolean, declared category or
+-- nil, solves boolean) and records the answer.
+-- Returns daily (or nil), party (boolean), whether the cache changed, the
+-- declared category (or nil) and solves (boolean). Absent answers are stored
+-- as false, so that an entry written before a field existed (1.6.0 cached no
+-- `party`, 1.8.3 no `cat`, 1.8.x no `solves`) is recognised as stale.
 function Games.cachedInfo(cache, id, key, compute)
     local e = cache[id]
-    if type(e) == "table" and e.key == key and e.party ~= nil and e.cat ~= nil then
-        return e.daily or nil, e.party == true, false, e.cat or nil
+    if type(e) == "table" and e.key == key and e.party ~= nil and e.cat ~= nil and e.solves ~= nil then
+        return e.daily or nil, e.party == true, false, e.cat or nil, e.solves == true
     end
-    local kind, party, cat = compute()
-    cache[id] = { key = key, daily = kind or false, party = party == true, cat = cat or false }
-    return kind or nil, party == true, true, cat or nil
+    local kind, party, cat, solves = compute()
+    cache[id] = { key = key, daily = kind or false, party = party == true, cat = cat or false,
+                  solves = solves == true }
+    return kind or nil, party == true, true, cat or nil, solves == true
 end
 
 -- Does game `gid` belong in the grid?

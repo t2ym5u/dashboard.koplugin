@@ -129,3 +129,40 @@ describe("Daily.isDone", function()
         assert.is_false(D.isDone(nil, 20000, "tents"))
     end)
 end)
+
+describe("Daily.status (done on solve)", function()
+    local D
+    setup(function() D = require("daily") end)
+    local DAY = 20000
+    local TRACKS = { id = "tracks", daily = "screen", solves = true }
+    local OLD    = { id = "kenken", daily = "screen" } -- does not report solves
+
+    it("is not done when only launched, for a game that reports its solves", function()
+        local st = D.status(TRACKS, DAY, { day = DAY, id = "tracks" }, {})
+        assert.is_true(st.launched)
+        assert.is_false(st.solved)
+        assert.is_false(st.done)
+    end)
+
+    it("is done once the game wrote today's daily_day", function()
+        local st = D.status(TRACKS, DAY, nil, { tracks = { sessions = 3, daily_day = DAY } })
+        assert.is_true(st.solved)
+        assert.is_true(st.done)
+        st = D.status(TRACKS, DAY, nil, { tracks = { daily_day = DAY - 1 } }) -- yesterday's
+        assert.is_false(st.done)
+    end)
+
+    it("keeps the old rule (done on launch) for a game that does not report", function()
+        assert.is_true(D.status(OLD, DAY, { day = DAY, id = "kenken" }, {}).done)
+        assert.is_false(D.status(OLD, DAY, { day = DAY - 1, id = "kenken" }, {}).done)
+    end)
+
+    it("shows the streak of days with a Daily Challenge solved while it lasts", function()
+        local function streak(row) return D.status(TRACKS, DAY, nil, { _daily_challenge = row }).streak end
+        assert.are.equal(4, streak({ day = DAY, streak = 4, best = 6 }))
+        assert.are.equal(4, streak({ day = DAY - 1, streak = 4 }))  -- today's not solved yet
+        assert.are.equal(0, streak({ day = DAY - 2, streak = 4 }))  -- broken
+        assert.are.equal(0, streak(nil))
+        assert.are.equal(0, streak({ day = "x" }))
+    end)
+end)

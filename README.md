@@ -25,6 +25,8 @@ targets, one repaint per page.
   of your reading history (finished and on-hold books are left out).
 - **Back from a game** — while the Dashboard is installed, the house at the
   top right of every game brings you back here.
+- **Gesture** — the action **Dashboard** (*Gesture manager → General*)
+  opens this screen from anywhere, in the file browser or while reading.
 - **Resume** — the game you played most recently, with when you last played
   (in the mode you last played it: alone, or with friends).
 - **Daily Challenge** — today's puzzle in one of your puzzle games. The game
